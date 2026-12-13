@@ -109,64 +109,267 @@ jobs:
           package com.cloudpc.app;
 
           import android.app.Activity;
+          import android.app.AlertDialog;
           import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
           import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.View;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import android.widget.ArrayAdapter;
           import android.widget.Button;
+          import android.widget.CheckBox;
           import android.widget.EditText;
+          import android.widget.FrameLayout;
           import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.Spinner;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.List;
 
           public class MainActivity extends Activity {
+              private FrameLayout mainContainer;
+              private LinearLayout pcListLayout;
+              private WebView webView;
+              private boolean inRemoteScreen = false;
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setBackgroundColor(Color.parseColor("#111827"));
+                  mainContainer = new FrameLayout(this);
+                  mainContainer.setBackgroundColor(Color.parseColor("#0F172A"));
 
-                  LinearLayout bar = new LinearLayout(this);
-                  bar.setOrientation(LinearLayout.HORIZONTAL);
-                  bar.setPadding(16, 16, 16, 16);
+                  LinearLayout dashboard = new LinearLayout(this);
+                  dashboard.setOrientation(LinearLayout.VERTICAL);
 
-                  EditText urlInput = new EditText(this);
-                  urlInput.setHint("ใส่ลิงก์ Cloud PC (เช่น http://ip:6080)");
-                  urlInput.setTextColor(Color.WHITE);
-                  urlInput.setHintTextColor(Color.GRAY);
-                  urlInput.setSingleLine(true);
-                  LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
-                      0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
-                  urlInput.setLayoutParams(inputParams);
+                  LinearLayout header = new LinearLayout(this);
+                  header.setOrientation(LinearLayout.VERTICAL);
+                  header.setPadding(40, 48, 40, 32);
+                  header.setBackgroundColor(Color.parseColor("#1E293B"));
 
-                  Button connectBtn = new Button(this);
-                  connectBtn.setText("เชื่อมต่อ");
+                  TextView title = new TextView(this);
+                  title.setText("Cloud PC Manager");
+                  title.setTextColor(Color.WHITE);
+                  title.setTextSize(22);
 
-                  bar.addView(urlInput);
-                  bar.addView(connectBtn);
+                  TextView subtitle = new TextView(this);
+                  subtitle.setText("กดปุ่ม + มุมขวาล่างเพื่อสร้างเครื่องใหม่");
+                  subtitle.setTextColor(Color.parseColor("#94A3B8"));
+                  subtitle.setTextSize(14);
 
-                  WebView webView = new WebView(this);
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setUseWideViewPort(true);
-                  settings.setLoadWithOverviewMode(true);
+                  header.addView(title);
+                  header.addView(subtitle);
+
+                  ScrollView scrollView = new ScrollView(this);
+                  pcListLayout = new LinearLayout(this);
+                  pcListLayout.setOrientation(LinearLayout.VERTICAL);
+                  pcListLayout.setPadding(32, 32, 32, 180);
+                  scrollView.addView(pcListLayout);
+
+                  dashboard.addView(header);
+                  dashboard.addView(scrollView, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
+
+                  Button fab = new Button(this);
+                  fab.setText("+");
+                  fab.setTextSize(28);
+                  fab.setTextColor(Color.WHITE);
+                  GradientDrawable fabBg = new GradientDrawable();
+                  fabBg.setShape(GradientDrawable.OVAL);
+                  fabBg.setColor(Color.parseColor("#2563EB"));
+                  fab.setBackground(fabBg);
+                  FrameLayout.LayoutParams fabParams = new FrameLayout.LayoutParams(150, 150);
+                  fabParams.gravity = Gravity.BOTTOM | Gravity.END;
+                  fabParams.setMargins(0, 0, 48, 48);
+                  fab.setLayoutParams(fabParams);
+                  fab.setOnClickListener(v -> showCreateDialog());
+
+                  webView = new WebView(this);
+                  WebSettings ws = webView.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setUseWideViewPort(true);
+                  ws.setLoadWithOverviewMode(true);
                   webView.setWebViewClient(new WebViewClient());
-                  LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
-                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
-                  webView.setLayoutParams(webParams);
+                  webView.setVisibility(View.GONE);
 
-                  connectBtn.setOnClickListener(v -> {
-                      String url = urlInput.getText().toString().trim();
-                      if (!url.isEmpty()) {
-                          webView.loadUrl(url);
-                      }
+                  mainContainer.addView(dashboard);
+                  mainContainer.addView(fab);
+                  mainContainer.addView(webView);
+                  setContentView(mainContainer);
+              }
+
+              private void showCreateDialog() {
+                  ScrollView formScroll = new ScrollView(this);
+                  LinearLayout form = new LinearLayout(this);
+                  form.setOrientation(LinearLayout.VERTICAL);
+                  form.setPadding(48, 32, 48, 32);
+
+                  EditText nameInput = new EditText(this);
+                  nameInput.setHint("ชื่อเครื่อง (เช่น Work PC 01)");
+
+                  TextView osLabel = makeLabel("เลือกระบบปฏิบัติการ (OS)");
+                  Spinner osSpinner = makeSpinner(new String[]{
+                      "Windows 11 Pro", "Windows 10 Pro", "Windows 8.1", "Windows 7 Ultimate"
                   });
 
-                  root.addView(bar);
-                  root.addView(webView);
-                  setContentView(root);
+                  TextView cpuLabel = makeLabel("หน่วยประมวลผล (CPU)");
+                  Spinner cpuSpinner = makeSpinner(new String[]{
+                      "Ultra-Fast 64 vCPU (5.8 GHz)", "High-Speed 32 vCPU (5.2 GHz)", "Standard 16 vCPU"
+                  });
+
+                  TextView ramLabel = makeLabel("หน่วยความจำ (RAM)");
+                  Spinner ramSpinner = makeSpinner(new String[]{
+                      "1 TB DDR5 RAM", "512 GB DDR5 RAM", "256 GB RAM", "64 GB RAM"
+                  });
+
+                  TextView diskLabel = makeLabel("พื้นที่เก็บข้อมูล (Storage)");
+                  Spinner diskSpinner = makeSpinner(new String[]{
+                      "4 TB NVMe SSD", "2 TB NVMe SSD", "1 TB NVMe SSD"
+                  });
+
+                  TextView appsLabel = makeLabel("เลือกแอปที่ต้องการติดตั้ง");
+                  String[] appNames = {"Google Chrome", "Microsoft Office", "VS Code", "Steam", "Adobe Photoshop"};
+                  List<CheckBox> appChecks = new ArrayList<>();
+                  for (String app : appNames) {
+                      CheckBox cb = new CheckBox(this);
+                      cb.setText(app);
+                      cb.setChecked(app.equals("Google Chrome"));
+                      appChecks.add(cb);
+                      form.addView(cb);
+                  }
+
+                  EditText urlInput = new EditText(this);
+                  urlInput.setHint("ลิงก์ Server (เว้นว่างเพื่อดูโหมดจำลอง)");
+
+                  form.addView(nameInput);
+                  form.addView(osLabel);
+                  form.addView(osSpinner);
+                  form.addView(cpuLabel);
+                  form.addView(cpuSpinner);
+                  form.addView(ramLabel);
+                  form.addView(ramSpinner);
+                  form.addView(diskLabel);
+                  form.addView(diskSpinner);
+                  form.addView(appsLabel);
+                  for (CheckBox cb : appChecks) {
+                      if (cb.getParent() != null) ((LinearLayout) cb.getParent()).removeView(cb);
+                      form.addView(cb);
+                  }
+                  form.addView(urlInput);
+                  formScroll.addView(form);
+
+                  new AlertDialog.Builder(this)
+                      .setTitle("สร้าง Cloud PC ใหม่")
+                      .setView(formScroll)
+                      .setPositiveButton("สร้างเครื่อง", (d, w) -> {
+                          String name = nameInput.getText().toString().trim();
+                          if (name.isEmpty()) name = "My Cloud PC";
+                          String os = osSpinner.getSelectedItem().toString();
+                          String cpu = cpuSpinner.getSelectedItem().toString();
+                          String ram = ramSpinner.getSelectedItem().toString();
+                          String disk = diskSpinner.getSelectedItem().toString();
+                          String url = urlInput.getText().toString().trim();
+
+                          List<String> selectedApps = new ArrayList<>();
+                          for (CheckBox cb : appChecks) {
+                              if (cb.isChecked()) selectedApps.add(cb.getText().toString());
+                          }
+                          String appsText = selectedApps.isEmpty() ? "ไม่มีแอปเพิ่มเติม" : String.join(", ", selectedApps);
+                          addPcCard(name, os, cpu, ram, disk, appsText, url);
+                      })
+                      .setNegativeButton("ยกเลิก", null)
+                      .show();
+              }
+
+              private TextView makeLabel(String text) {
+                  TextView tv = new TextView(this);
+                  tv.setText(text);
+                  tv.setPadding(0, 24, 0, 8);
+                  return tv;
+              }
+
+              private Spinner makeSpinner(String[] items) {
+                  Spinner sp = new Spinner(this);
+                  ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                      this, android.R.layout.simple_spinner_dropdown_item, items);
+                  sp.setAdapter(adapter);
+                  return sp;
+              }
+
+              private void addPcCard(String name, String os, String cpu, String ram, String disk, String apps, String url) {
+                  LinearLayout card = new LinearLayout(this);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  card.setPadding(36, 32, 36, 32);
+                  GradientDrawable cardBg = new GradientDrawable();
+                  cardBg.setCornerRadius(24f);
+                  cardBg.setColor(Color.parseColor("#1E293B"));
+                  card.setBackground(cardBg);
+                  LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                  cardParams.setMargins(0, 0, 0, 24);
+                  card.setLayoutParams(cardParams);
+
+                  TextView title = new TextView(this);
+                  title.setText(name + " (" + os + ")");
+                  title.setTextColor(Color.WHITE);
+                  title.setTextSize(17);
+
+                  TextView specs = new TextView(this);
+                  specs.setText("CPU: " + cpu + "\nRAM: " + ram + " | พื้นที่: " + disk + "\nแอป: " + apps);
+                  specs.setTextColor(Color.parseColor("#CBD5E1"));
+                  specs.setTextSize(13);
+                  specs.setPadding(0, 12, 0, 20);
+
+                  Button connectBtn = new Button(this);
+                  connectBtn.setText("เปิดเครื่อง / เชื่อมต่อ");
+                  connectBtn.setBackgroundColor(Color.parseColor("#16A34A"));
+                  connectBtn.setTextColor(Color.WHITE);
+                  connectBtn.setOnClickListener(v -> openRemoteDesktop(name, os, cpu, ram, disk, apps, url));
+
+                  card.addView(title);
+                  card.addView(specs);
+                  card.addView(connectBtn);
+                  pcListLayout.addView(card);
+              }
+
+              private void openRemoteDesktop(String name, String os, String cpu, String ram, String disk, String apps, String url) {
+                  inRemoteScreen = true;
+                  webView.setVisibility(View.VISIBLE);
+                  if (!url.isEmpty()) {
+                      webView.loadUrl(url);
+                  } else {
+                      String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                          + "<style>body{margin:0;background:linear-gradient(135deg,#0f4c81,#1e3a8a);color:#fff;font-family:sans-serif;height:100vh;display:flex;flex-direction:column;justify-content:space-between}"
+                          + ".desktop{padding:20px;display:flex;flex-wrap:wrap;gap:16px}"
+                          + ".icon{width:84px;text-align:center;background:rgba(255,255,255,0.12);padding:12px 6px;border-radius:10px;font-size:12px}"
+                          + ".info{margin:16px;padding:14px;background:rgba(0,0,0,0.45);border-radius:10px;font-size:13px;line-height:1.6}"
+                          + ".taskbar{background:rgba(15,23,42,0.9);padding:10px 16px;display:flex;justify-content:space-between;font-size:13px}</style></head>"
+                          + "<body><div><div class='desktop'>"
+                          + "<div class='icon'>💻<br>This PC</div>"
+                          + "<div class='icon'>🌐<br>Browser</div>"
+                          + "<div class='icon'>📁<br>Files (4TB)</div>"
+                          + "</div><div class='info'><b>" + os + " (โหมดหน้าจอจำลอง)</b><br>"
+                          + "CPU: " + cpu + "<br>RAM: " + ram + " | Storage: " + disk + "<br>Apps: " + apps
+                          + "<br><small>หมายเหตุ: ใส่ลิงก์ noVNC / Cloud Server จริงเพื่อเชื่อมต่อเครื่องจริง</small></div></div>"
+                          + "<div class='taskbar'><span>⊞ Start (" + os + ")</span><span>100% Online • กด Back เพื่อกลับ</span></div></body></html>";
+                      webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+                  }
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (inRemoteScreen) {
+                      webView.setVisibility(View.GONE);
+                      webView.loadUrl("about:blank");
+                      inRemoteScreen = false;
+                  } else {
+                      super.onBackPressed();
+                  }
               }
           }
           EOF
