@@ -1,0 +1,121 @@
+name: Auto Create and Build Cloud PC App
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-app:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate Cloud PC App source files
+        run: |
+          cat << 'EOF' > package.json
+          {
+            "name": "cloud-pc-app",
+            "version": "1.0.0",
+            "description": "Cloud PC Desktop Client",
+            "main": "main.js",
+            "scripts": {
+              "build": "electron-builder"
+            },
+            "build": {
+              "appId": "com.cloudpc.client",
+              "productName": "Cloud PC",
+              "win": {
+                "target": "portable"
+              },
+              "linux": {
+                "target": "AppImage"
+              },
+              "mac": {
+                "target": "dmg"
+              }
+            }
+          }
+          EOF
+
+          cat << 'EOF' > main.js
+          const { app, BrowserWindow } = require('electron');
+
+          function createWindow() {
+            const win = new BrowserWindow({
+              width: 1280,
+              height: 800,
+              autoHideMenuBar: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+              }
+            });
+            win.loadFile('index.html');
+          }
+
+          app.whenReady().then(createWindow);
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          EOF
+
+          cat << 'EOF' > index.html
+          <!DOCTYPE html>
+          <html lang="th">
+          <head>
+            <meta charset="UTF-8">
+            <title>Cloud PC Client</title>
+            <style>
+              * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+              body { background: #111827; color: #f9fafb; display: flex; flex-direction: column; height: 100vh; }
+              .bar { display: flex; gap: 8px; padding: 10px 16px; background: #1f2937; border-bottom: 1px solid #374151; }
+              input { flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #fff; }
+              button { padding: 8px 16px; border-radius: 6px; border: none; background: #2563eb; color: #fff; cursor: pointer; font-weight: bold; }
+              button:hover { background: #1d4ed8; }
+              iframe { flex: 1; border: none; width: 100%; background: #000; }
+            </style>
+          </head>
+          <body>
+            <div class="bar">
+              <input id="url" type="text" placeholder="ใส่ลิงก์ Cloud PC (เช่น https://your-novnc-server:6080)" />
+              <button onclick="connect()">เชื่อมต่อ</button>
+            </div>
+            <iframe id="screen" allowfullscreen></iframe>
+            <script>
+              function connect() {
+                const url = document.getElementById('url').value.trim();
+                if (url) document.getElementById('screen').src = url;
+              }
+            </script>
+          </body>
+          </html>
+          EOF
+
+      - name: Install Electron & Builder
+        run: npm install --save-dev electron electron-builder
+
+      - name: Build App Executable
+        run: npm run build
+
+      - name: Upload Built App
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-pc-app-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.dmg
+          if-no-files-found: warn
