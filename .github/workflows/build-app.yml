@@ -16,8 +16,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK 34
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -26,9 +29,10 @@ jobs:
 
       - name: Generate Android Cloud PC App
         run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           mkdir -p app/src/main/java/com/cloudpc/app
 
-          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          echo "sdk.dir=${SDK_DIR}" > local.properties
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
@@ -128,4 +132,50 @@ jobs:
                   bar.setPadding(16, 16, 16, 16);
 
                   EditText urlInput = new EditText(this);
-                  urlInput.setHint("ใส่ลิงก์ Cloud PC (เช่น 
+                  urlInput.setHint("ใส่ลิงก์ Cloud PC (เช่น http://ip:6080)");
+                  urlInput.setTextColor(Color.WHITE);
+                  urlInput.setHintTextColor(Color.GRAY);
+                  urlInput.setSingleLine(true);
+                  LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                      0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
+                  urlInput.setLayoutParams(inputParams);
+
+                  Button connectBtn = new Button(this);
+                  connectBtn.setText("เชื่อมต่อ");
+
+                  bar.addView(urlInput);
+                  bar.addView(connectBtn);
+
+                  WebView webView = new WebView(this);
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setUseWideViewPort(true);
+                  settings.setLoadWithOverviewMode(true);
+                  webView.setWebViewClient(new WebViewClient());
+                  LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
+                  webView.setLayoutParams(webParams);
+
+                  connectBtn.setOnClickListener(v -> {
+                      String url = urlInput.getText().toString().trim();
+                      if (!url.isEmpty()) {
+                          webView.loadUrl(url);
+                      }
+                  });
+
+                  root.addView(bar);
+                  root.addView(webView);
+                  setContentView(root);
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-pc-android-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
